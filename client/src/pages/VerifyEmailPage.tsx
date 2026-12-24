@@ -45,6 +45,7 @@ export function VerifyEmailPage() {
   const emailFromQuery = searchParams.get('email')?.trim() ?? '';
   const initialEmail = locationState.email?.trim() || emailFromQuery;
   const alert = useAlertPopup();
+  const showAlert = alert.show;
   const [state, setState] = useState<VerifyState>(token ? 'loading' : 'idle');
   const [goLogin, setGoLogin] = useState(false);
   const [message, setMessage] = useState(
@@ -70,7 +71,7 @@ export function VerifyEmailPage() {
         setState('success');
         setMessage(result.message);
         setGoLogin(true);
-        alert.show({
+        showAlert({
           title: 'Email verified',
           message: 'Your email is verified. Continue to sign in.',
           severity: 'success',
@@ -89,7 +90,7 @@ export function VerifyEmailPage() {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [showAlert, token]);
 
   const handleVerifyCode = async () => {
     const email = resendEmail.trim();

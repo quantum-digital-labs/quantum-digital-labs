@@ -80,7 +80,6 @@ export function AdminServicesListPage() {
   const [deleteTarget, setDeleteTarget] = useState<FlatServiceRow | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const categories = await fetchServices({ includeUnpublished: true });
       const flat: FlatServiceRow[] = [];
@@ -105,7 +104,10 @@ export function AdminServicesListPage() {
   }, []);
 
   useEffect(() => {
-    void load();
+    const timeout = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timeout);
   }, [load]);
 
   const confirmDelete = async () => {
@@ -271,20 +273,15 @@ export function AdminServiceEditorPage() {
   );
 
   const selectedSubcategory = useMemo(
-    () => subcategoryOptions.find((item) => item.slug === subcategorySlug),
+    () =>
+      subcategoryOptions.find((item) => item.slug === subcategorySlug) ??
+      subcategoryOptions[0],
     [subcategoryOptions, subcategorySlug],
   );
 
   useEffect(() => {
-    if (!subcategoryOptions.some((item) => item.slug === subcategorySlug)) {
-      setSubcategorySlug(subcategoryOptions[0]?.slug ?? '');
-    }
-  }, [subcategoryOptions, subcategorySlug]);
-
-  useEffect(() => {
     if (isNew || !routeCategoryId || !routeSlug) return;
     let cancelled = false;
-    setLoading(true);
     fetchService(routeCategoryId, routeSlug)
       .then((service) => {
         if (cancelled) return;
@@ -432,7 +429,7 @@ export function AdminServiceEditorPage() {
       <TextField
         select
         label="Sub-category"
-        value={subcategorySlug}
+        value={selectedSubcategory?.slug ?? ''}
         onChange={(event) => setSubcategorySlug(event.target.value)}
         disabled={!isNew}
         fullWidth

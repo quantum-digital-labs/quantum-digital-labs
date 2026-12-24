@@ -44,7 +44,6 @@ export function AdminContentEditorPage({ kind }: AdminContentEditorPageProps) {
   useEffect(() => {
     if (isNew || !routeId) return;
     let cancelled = false;
-    setLoading(true);
     api
       .get(routeId)
       .then((item) => {

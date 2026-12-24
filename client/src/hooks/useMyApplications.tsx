@@ -1,7 +1,5 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
@@ -9,21 +7,7 @@ import {
 } from 'react';
 import { fetchMyApplications } from '../services';
 import { useAppSelector } from './useStore';
-
-interface MyApplicationsContextValue {
-  jobIds: string[];
-  internshipIds: string[];
-  loading: boolean;
-  hasAppliedJob: (id: string) => boolean;
-  hasAppliedInternship: (id: string) => boolean;
-  markJobApplied: (id: string) => void;
-  markInternshipApplied: (id: string) => void;
-  refresh: () => Promise<void>;
-}
-
-const MyApplicationsContext = createContext<MyApplicationsContextValue | null>(
-  null,
-);
+import { MyApplicationsContext } from './myApplicationsContext';
 
 export function MyApplicationsProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
@@ -52,7 +36,10 @@ export function MyApplicationsProvider({ children }: { children: ReactNode }) {
   }, [isAuthenticated]);
 
   useEffect(() => {
-    void refresh();
+    const timeout = window.setTimeout(() => {
+      void refresh();
+    }, 0);
+    return () => window.clearTimeout(timeout);
   }, [refresh, user?.id]);
 
   const hasAppliedJob = useCallback(
@@ -103,12 +90,4 @@ export function MyApplicationsProvider({ children }: { children: ReactNode }) {
       {children}
     </MyApplicationsContext.Provider>
   );
-}
-
-export function useMyApplications(): MyApplicationsContextValue {
-  const context = useContext(MyApplicationsContext);
-  if (!context) {
-    throw new Error('useMyApplications must be used within MyApplicationsProvider');
-  }
-  return context;
 }

@@ -65,7 +65,6 @@ export function AppliedJobsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     void fetchMyApplications()
       .then((data) => {
         if (cancelled) return;

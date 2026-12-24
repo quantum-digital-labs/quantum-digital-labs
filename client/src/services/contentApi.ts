@@ -27,9 +27,8 @@ export type ContentRecord = {
   [key: string]: unknown;
 };
 
-/** Untyped query builder — no generated Database types exist for this
- * project, so we bypass supabase-js's strict select-string parsing here and
- * rely on the hand-written row-mappers below for real typing. */
+/** Query results are mapped into typed records by the helpers below. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Supabase has no generated schema types for these dynamic tables.
 const db = supabase as any;
 
 export interface AboutContent {

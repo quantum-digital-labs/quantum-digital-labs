@@ -69,20 +69,17 @@ const TECH_CAPABILITIES: readonly TechCapabilityItem[] = [
  */
 export function TechCapabilitiesPyramid() {
   const ref = useRef<HTMLElement | null>(null);
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
 
   useEffect(() => {
     const node = ref.current;
     if (!node) return undefined;
 
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (prefersReduced) {
-      setVisible(true);
-      return undefined;
-    }
+    if (visible) return undefined;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -96,7 +93,7 @@ export function TechCapabilitiesPyramid() {
 
     observer.observe(node);
     return () => observer.disconnect();
-  }, []);
+  }, [visible]);
 
   return (
     <Box ref={ref} component="section" sx={{ position: 'relative', width: '100%' }}>

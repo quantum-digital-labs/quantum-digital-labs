@@ -73,32 +73,7 @@ export function AdminInternshipEditor() {
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isNew || !routeId) return;
-    let cancelled = false;
-    setLoading(true);
-    fetchInternship(routeId)
-      .then((item) => {
-        if (cancelled) return;
-        fillForm(item);
-        setLoadError(null);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setLoadError(
-            err instanceof Error ? err.message : 'Could not load internship.',
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isNew, routeId]);
-
-  const fillForm = (item: InternshipContent) => {
+  function fillForm(item: InternshipContent) {
     setInternshipId(item.id);
     setRole(item.role ?? item.title ?? '');
     setSummary(item.summary ?? '');
@@ -140,7 +115,31 @@ export function AdminInternshipEditor() {
     setEndDate(toDateInputValue(item.endDate ?? item.applicationDeadline));
     setWorkMode(item.workMode ?? '');
     setPublished(item.published !== false);
-  };
+  }
+
+  useEffect(() => {
+    if (isNew || !routeId) return;
+    let cancelled = false;
+    fetchInternship(routeId)
+      .then((item) => {
+        if (cancelled) return;
+        fillForm(item);
+        setLoadError(null);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setLoadError(
+            err instanceof Error ? err.message : 'Could not load internship.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isNew, routeId]);
 
   const resolvedDuration =
     durationPreset === 'Custom' ? durationCustom.trim() : durationPreset;

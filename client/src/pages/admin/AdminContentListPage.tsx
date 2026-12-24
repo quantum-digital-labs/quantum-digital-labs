@@ -54,7 +54,6 @@ export function AdminContentListPage({
   const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const data = (await api.list()) as unknown as ContentRecord[];
       setItems(data);
@@ -67,7 +66,10 @@ export function AdminContentListPage({
   }, [api]);
 
   useEffect(() => {
-    void load();
+    const timeout = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timeout);
   }, [load]);
 
   const confirmDelete = async () => {

@@ -64,32 +64,7 @@ export function AdminBlogEditor() {
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isNew || !routeId) return;
-    let cancelled = false;
-    setLoading(true);
-    fetchBlogPost(routeId)
-      .then((item) => {
-        if (cancelled) return;
-        fillForm(item);
-        setLoadError(null);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setLoadError(
-            err instanceof Error ? err.message : 'Could not load blog post.',
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isNew, routeId]);
-
-  const fillForm = (item: BlogContent) => {
+  function fillForm(item: BlogContent) {
     setBlogId(item.id ?? '');
     setSlug(item.slug ?? '');
     setSlugTouched(true);
@@ -131,7 +106,31 @@ export function AdminBlogEditor() {
     setContent(listToParagraph(item.content));
     setFeatured(item.featured === true);
     setPublished(item.published !== false);
-  };
+  }
+
+  useEffect(() => {
+    if (isNew || !routeId) return;
+    let cancelled = false;
+    fetchBlogPost(routeId)
+      .then((item) => {
+        if (cancelled) return;
+        fillForm(item);
+        setLoadError(null);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setLoadError(
+            err instanceof Error ? err.message : 'Could not load blog post.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isNew, routeId]);
 
   const onTitleChange = (next: string) => {
     setTitle(next);

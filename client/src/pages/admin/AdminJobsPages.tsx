@@ -65,30 +65,7 @@ export function AdminJobEditor() {
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isNew || !routeId) return;
-    let cancelled = false;
-    setLoading(true);
-    fetchJob(routeId)
-      .then((job) => {
-        if (cancelled) return;
-        fillForm(job);
-        setLoadError(null);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setLoadError(err instanceof Error ? err.message : 'Could not load job.');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isNew, routeId]);
-
-  const fillForm = (job: JobContent) => {
+  function fillForm(job: JobContent) {
     setJobId(job.id);
     setTitle(job.title ?? '');
     setSummary(job.summary ?? '');
@@ -109,7 +86,29 @@ export function AdminJobEditor() {
     setApplicationDeadline(job.applicationDeadline ?? '');
     setWorkMode(job.workMode ?? '');
     setPublished(job.published !== false);
-  };
+  }
+
+  useEffect(() => {
+    if (isNew || !routeId) return;
+    let cancelled = false;
+    fetchJob(routeId)
+      .then((job) => {
+        if (cancelled) return;
+        fillForm(job);
+        setLoadError(null);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : 'Could not load job.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isNew, routeId]);
 
   const onSave = async () => {
     if (!title.trim() || !summary.trim()) {

@@ -48,24 +48,22 @@ function resolveServiceImage(
 export function ServiceDetailPage() {
   const { categoryId = '', serviceSlug = '' } = useParams();
   const staticMatch = getService(categoryId, serviceSlug);
-  const [category, setCategory] = useState<ServiceCategoryContent | undefined>(
-    staticMatch?.category,
-  );
-  const [service, setService] = useState<ServiceItemContent | undefined>(
-    staticMatch?.service,
-  );
-  const [loading, setLoading] = useState(Boolean(categoryId && serviceSlug));
+  const key = `${categoryId}/${serviceSlug}`;
+  const [loadedContent, setLoadedContent] = useState<{
+    key: string;
+    category?: ServiceCategoryContent;
+    service?: ServiceItemContent;
+  }>();
+  const category =
+    loadedContent?.key === key ? loadedContent.category : staticMatch?.category;
+  const service =
+    loadedContent?.key === key ? loadedContent.service : staticMatch?.service;
+  const loading = Boolean(categoryId && serviceSlug) && loadedContent?.key !== key;
 
   useEffect(() => {
-    if (!categoryId || !serviceSlug) {
-      setLoading(false);
-      return;
-    }
+    if (!categoryId || !serviceSlug) return;
     let cancelled = false;
     const local = getService(categoryId, serviceSlug);
-    setCategory(local?.category);
-    setService(local?.service);
-    setLoading(true);
 
     Promise.all([
       fetchServiceCategory(categoryId),
@@ -73,22 +71,21 @@ export function ServiceDetailPage() {
     ])
       .then(([cat, svc]) => {
         if (cancelled) return;
-        setCategory(cat);
-        setService(svc);
+        setLoadedContent({ key, category: cat, service: svc });
       })
       .catch(() => {
         if (cancelled) return;
-        setCategory(local?.category);
-        setService(local?.service);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        setLoadedContent({
+          key,
+          category: local?.category,
+          service: local?.service,
+        });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [categoryId, serviceSlug]);
+  }, [categoryId, key, serviceSlug]);
 
   if (loading && !service) {
     return (

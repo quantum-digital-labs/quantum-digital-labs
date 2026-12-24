@@ -12,7 +12,6 @@ export function useContentList<T>(
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     load()
       .then((data) => {
         if (cancelled) return;
@@ -42,32 +41,25 @@ export function useContentItem<T>(
   load: (id: string) => Promise<T>,
   fallback: (id: string) => T | undefined,
 ): { item: T | undefined; loading: boolean } {
-  const [item, setItem] = useState<T | undefined>(() =>
-    id ? fallback(id) : undefined,
-  );
-  const [loading, setLoading] = useState(Boolean(id));
+  const [loadedItem, setLoadedItem] = useState<{
+    id: string;
+    item: T | undefined;
+  }>();
 
   useEffect(() => {
-    if (!id) {
-      setItem(undefined);
-      setLoading(false);
-      return;
-    }
+    if (!id) return;
 
     let cancelled = false;
     const local = fallback(id);
-    setItem(local);
-    setLoading(true);
 
     load(id)
       .then((data) => {
-        if (!cancelled && data) setItem(data);
+        if (!cancelled) {
+          setLoadedItem({ id, item: data || local });
+        }
       })
       .catch(() => {
-        if (!cancelled) setItem(local);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setLoadedItem({ id, item: local });
       });
 
     return () => {
@@ -75,6 +67,14 @@ export function useContentItem<T>(
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  const item =
+    loadedItem && loadedItem.id === id
+      ? loadedItem.item
+      : id
+        ? fallback(id)
+        : undefined;
+  const loading = Boolean(id) && loadedItem?.id !== id;
 
   return { item, loading };
 }

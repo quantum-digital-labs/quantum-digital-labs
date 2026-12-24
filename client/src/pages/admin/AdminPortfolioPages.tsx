@@ -87,32 +87,7 @@ export function AdminPortfolioEditor() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (isNew || !routeId) return;
-    let cancelled = false;
-    setLoading(true);
-    fetchPortfolioItem(routeId)
-      .then((item) => {
-        if (cancelled) return;
-        fillForm(item);
-        setLoadError(null);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setLoadError(
-            err instanceof Error ? err.message : 'Could not load portfolio item.',
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isNew, routeId]);
-
-  const fillForm = (item: PortfolioContent) => {
+  function fillForm(item: PortfolioContent) {
     setPortfolioId(item.id);
     setTitle(item.title ?? '');
     const cat = item.category ?? '';
@@ -186,7 +161,31 @@ export function AdminPortfolioEditor() {
     setRelatedIds(listToParagraph(item.relatedIds));
     setCoverImage(isCustomCoverImage(item.image) ? (item.image ?? '') : '');
     setPublished(item.published !== false);
-  };
+  }
+
+  useEffect(() => {
+    if (isNew || !routeId) return;
+    let cancelled = false;
+    fetchPortfolioItem(routeId)
+      .then((item) => {
+        if (cancelled) return;
+        fillForm(item);
+        setLoadError(null);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setLoadError(
+            err instanceof Error ? err.message : 'Could not load portfolio item.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isNew, routeId]);
 
   const resolvedCategory =
     category === 'Other' ? categoryCustom.trim() : category;

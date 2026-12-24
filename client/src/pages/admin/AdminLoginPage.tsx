@@ -12,7 +12,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertDialog,
@@ -75,17 +75,17 @@ export function AdminLoginPage() {
 
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
-    watch,
   } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
     defaultValues: { email: '', password: '' },
   });
-  const emailValue = watch('email');
-  const passwordValue = watch('password');
+  const emailValue = useWatch({ control, name: 'email' }) ?? '';
+  const passwordValue = useWatch({ control, name: 'password' }) ?? '';
 
   const onSubmit = async (values: LoginValues) => {
     setStatus('loading');

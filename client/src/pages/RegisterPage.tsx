@@ -11,7 +11,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertDialog,
@@ -72,9 +72,9 @@ export function RegisterPage() {
 
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
-    watch,
   } = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
     mode: 'onBlur',
@@ -85,9 +85,10 @@ export function RegisterPage() {
       confirmPassword: '',
     },
   });
-  const emailValue = watch('email');
-  const passwordValue = watch('password');
-  const confirmPasswordValue = watch('confirmPassword');
+  const emailValue = useWatch({ control, name: 'email' }) ?? '';
+  const passwordValue = useWatch({ control, name: 'password' }) ?? '';
+  const confirmPasswordValue =
+    useWatch({ control, name: 'confirmPassword' }) ?? '';
 
   const onSubmit = async (values: RegisterValues) => {
     setStatus('loading');

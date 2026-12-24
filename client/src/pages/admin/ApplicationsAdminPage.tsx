@@ -59,7 +59,6 @@ export function ApplicationsAdminPage() {
   const alert = useAlertPopup();
 
   const load = async () => {
-    setLoading(true);
     try {
       const data = await fetchAdminApplications();
       setJobs(data.jobs);
@@ -73,7 +72,10 @@ export function ApplicationsAdminPage() {
   };
 
   useEffect(() => {
-    void load();
+    const timeout = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timeout);
   }, []);
 
   const changeJobStatus = async (row: AdminApplicationRow, status: JobApplicationStatus) => {

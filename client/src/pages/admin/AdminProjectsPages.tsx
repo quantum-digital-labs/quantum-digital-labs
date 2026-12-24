@@ -78,32 +78,7 @@ export function AdminProjectEditor() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (isNew || !routeId) return;
-    let cancelled = false;
-    setLoading(true);
-    fetchProject(routeId)
-      .then((item) => {
-        if (cancelled) return;
-        fillForm(item);
-        setLoadError(null);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setLoadError(
-            err instanceof Error ? err.message : 'Could not load project.',
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isNew, routeId]);
-
-  const fillForm = (item: ProjectContent) => {
+  function fillForm(item: ProjectContent) {
     setProjectId(item.id);
     setTitle(item.title ?? '');
     const cat = item.category ?? '';
@@ -164,7 +139,31 @@ export function AdminProjectEditor() {
     setRelatedIds(listToParagraph(item.relatedIds));
     setCoverImage(isCustomCoverImage(item.image) ? (item.image ?? '') : '');
     setPublished(item.published !== false);
-  };
+  }
+
+  useEffect(() => {
+    if (isNew || !routeId) return;
+    let cancelled = false;
+    fetchProject(routeId)
+      .then((item) => {
+        if (cancelled) return;
+        fillForm(item);
+        setLoadError(null);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setLoadError(
+            err instanceof Error ? err.message : 'Could not load project.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isNew, routeId]);
 
   const resolvedCategory =
     category === 'Other' ? categoryCustom.trim() : category;
