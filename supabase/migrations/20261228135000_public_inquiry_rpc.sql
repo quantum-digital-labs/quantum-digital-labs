@@ -97,3 +97,7 @@ GRANT EXECUTE ON FUNCTION public.submit_public_inquiry(
   text,
   text
 ) TO anon, authenticated;
+
+ALTER TABLE public.inquiries ENABLE ROW LEVEL SECURITY;
+
+REVOKE INSERT ON TABLE public.inquiries FROM anon, authenticated;
