@@ -147,7 +147,7 @@ export async function submitInternshipApplication(
     );
   }
 
-  return { id: data.id, referenceNumber };
+  return { id: String(data), referenceNumber };
 }
 
 async function insertInquiry(input: {
@@ -195,6 +195,36 @@ async function insertInquiry(input: {
     }
     throw new Error(error.message);
   }
+
+  const { error: notificationError } = await supabase.functions.invoke(
+    'send-notification',
+    {
+      body: {
+        source: 'form',
+        type: input.type,
+        referenceNumber,
+        name: input.name.trim(),
+        email,
+        phone: input.phone.trim(),
+        company: input.company?.trim() || null,
+        service: input.service?.trim() || null,
+        message: input.message?.trim() || null,
+        budget: input.budget?.trim() || null,
+        requirements: input.requirements?.trim() || null,
+        timeline: input.timeline?.trim() || null,
+        project: input.project?.trim() || null,
+        preferredDate: input.preferredDate?.trim() || null,
+      },
+    },
+  );
+
+  if (notificationError) {
+    console.error(
+      `[send-notification] Inquiry ${referenceNumber} was saved but email notification failed`,
+      notificationError,
+    );
+  }
+
   return { id: data.id, referenceNumber };
 }
 

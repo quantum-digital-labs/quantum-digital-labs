@@ -244,18 +244,100 @@ Deno.serve(async (req: Request) => {
     return new Response("Method Not Allowed", { status: 405 });
   }
 
-  if (!WEBHOOK_SECRET || req.headers.get("x-webhook-secret") !== WEBHOOK_SECRET) {
-    return new Response("Unauthorized", { status: 401 });
-  }
-
-  let payload: WebhookPayload;
+  let payload: unknown;
   try {
     payload = await req.json();
   } catch {
     return new Response("Bad Request", { status: 400 });
   }
 
-  const { type, table, record, old_record } = payload;
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    (payload as { source?: unknown }).source === "form"
+  ) {
+    const authorization = req.headers.get("Authorization");
+    if (!authorization?.startsWith("Bearer ")) {
+      return new Response("Unauthorized", { status: 401 });
+    }
+
+    const form = payload as {
+      type: "contact" | "quote" | "demo";
+      referenceNumber: string;
+      name: string;
+      email: string;
+      phone: string;
+      company?: string | null;
+      service?: string | null;
+      message?: string | null;
+      budget?: string | null;
+      requirements?: string | null;
+      timeline?: string | null;
+      project?: string | null;
+    };
+
+    if (
+      !form.referenceNumber ||
+      !form.name ||
+      !form.email ||
+      !form.phone ||
+      !["contact", "quote", "demo"].includes(form.type)
+    ) {
+      return new Response("Invalid inquiry payload", { status: 400 });
+    }
+
+    const inquiryId = form.referenceNumber;
+    if (processedInquiryIds.has(inquiryId)) {
+      return Response.json({ ok: true, duplicate: true, referenceNumber: inquiryId });
+    }
+    processedInquiryIds.add(inquiryId);
+
+    const visitorResult = await safeSend(
+      "inquiry received email",
+      inquiryReceivedEmail({
+        email: form.email,
+        name: form.name,
+        type: form.type,
+        referenceNumber: form.referenceNumber,
+      }),
+    );
+
+    const adminResult = await safeSend(
+      "admin inquiry notification",
+      inquiryAdminEmail({
+        name: form.name,
+        email: form.email,
+        phone: form.phone,
+        type: form.type,
+        referenceNumber: form.referenceNumber,
+        company: form.company ?? undefined,
+        service: form.service ?? undefined,
+        requirements: form.requirements ?? undefined,
+        message: form.message ?? undefined,
+      }),
+    );
+
+    return Response.json(
+      {
+        ok: visitorResult.sent && adminResult.sent,
+        visitorEmailSent: visitorResult.sent,
+        adminEmailSent: adminResult.sent,
+        errors: [visitorResult.error, adminResult.error].filter(Boolean),
+        referenceNumber: form.referenceNumber,
+      },
+      visitorResult.sent && adminResult.sent
+        ? { status: 200 }
+        : { status: 502 },
+    );
+  }
+
+  if (!WEBHOOK_SECRET || req.headers.get("x-webhook-secret") !== WEBHOOK_SECRET) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
+  const webhookPayload = payload as WebhookPayload;
+
+  const { type, table, record, old_record } = webhookPayload;
 
   try {
     if (table === "job_applications" && type === "INSERT" && record) {
