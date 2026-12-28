@@ -18,6 +18,7 @@ const SMTP_PORT = Number(Deno.env.get("SMTP_PORT") ?? "587");
 const SMTP_USER = Deno.env.get("SMTP_USER") ?? "";
 const SMTP_PASS = Deno.env.get("SMTP_PASS") ?? "";
 const MAIL_FROM = Deno.env.get("MAIL_FROM") || SMTP_USER;
+const NOTIFY_EMAIL = Deno.env.get("NOTIFY_EMAIL") || "";
 const WEBHOOK_SECRET = Deno.env.get("WEBHOOK_SECRET") ?? "";
 
 const isSmtpConfigured = Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS);
@@ -152,6 +153,44 @@ function inquiryReceivedEmail(input: {
   return { to: input.email, subject, text, html };
 }
 
+function inquiryAdminEmail(input: {
+  name: string;
+  email: string;
+  phone: string;
+  type: "contact" | "quote" | "demo";
+  referenceNumber: string;
+  company?: string;
+  service?: string;
+  requirements?: string;
+  message?: string;
+}): MailInput {
+  const subject = `New ${input.type} inquiry — ${input.referenceNumber}`;
+  const text = [
+    `New ${input.type} inquiry received`,
+    "",
+    `Reference: ${input.referenceNumber}`,
+    `Name: ${input.name}`,
+    `Email: ${input.email}`,
+    `Phone: ${input.phone}`,
+    `Company: ${input.company || "-"}`,
+    `Service: ${input.service || "-"}`,
+    `Message: ${input.message || "-"}`,
+    `Requirements: ${input.requirements || "-"}`,
+  ].join("\n");
+  const html = `
+    <h2>New ${input.type} inquiry</h2>
+    <p><strong>Reference:</strong> ${input.referenceNumber}</p>
+    <p><strong>Name:</strong> ${input.name}</p>
+    <p><strong>Email:</strong> ${input.email}</p>
+    <p><strong>Phone:</strong> ${input.phone}</p>
+    <p><strong>Company:</strong> ${input.company || "-"}</p>
+    <p><strong>Service:</strong> ${input.service || "-"}</p>
+    <p><strong>Message:</strong> ${input.message || "-"}</p>
+    <p><strong>Requirements:</strong> ${input.requirements || "-"}</p>
+  `;
+  return { to: NOTIFY_EMAIL, subject, text, html };
+}
+
 function applicationStatusEmail(input: {
   email: string;
   fullName: string;
@@ -276,6 +315,22 @@ Deno.serve(async (req: Request) => {
           referenceNumber: String(record.reference_number),
         }),
       );
+      if (NOTIFY_EMAIL) {
+        await safeSend(
+          "admin inquiry notification",
+          inquiryAdminEmail({
+            name: String(record.name),
+            email: String(record.email),
+            phone: String(record.phone),
+            type: record.type as "contact" | "quote" | "demo",
+            referenceNumber: String(record.reference_number),
+            company: record.company ? String(record.company) : undefined,
+            service: record.service ? String(record.service) : undefined,
+            requirements: record.requirements ? String(record.requirements) : undefined,
+            message: record.message ? String(record.message) : undefined,
+          }),
+        );
+      }
     }
 
     return Response.json({ ok: true });
