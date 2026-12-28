@@ -96,10 +96,14 @@ export function RegisterPage() {
     try {
       const result = await registerRequest(values.email, values.password);
       setStatus('success');
-      setPendingVerifyEmail(result.email);
+      if (result.requiresVerification) {
+        setPendingVerifyEmail(result.email);
+      }
       alert.show({
-        title: 'Verify your email',
-        message: 'To sign in to your account, first verify your email',
+        title: result.requiresVerification ? 'Verify your email' : 'Registration complete',
+        message: result.requiresVerification
+          ? 'To sign in to your account, first verify your email'
+          : 'Your account is ready. Please sign in.',
         severity: 'success',
       });
     } catch (err) {
@@ -130,6 +134,8 @@ export function RegisterPage() {
         `${ROUTES.verifyEmail}?email=${encodeURIComponent(email)}`,
         { replace: true, state: { email, justRegistered: true } },
       );
+    } else if (status === 'success') {
+      navigate(ROUTES.login, { replace: true });
     }
   };
 

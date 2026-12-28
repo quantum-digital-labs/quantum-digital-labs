@@ -168,6 +168,8 @@ async function insertInquiry(input: {
   const { data: userData } = await supabase.auth.getUser();
   const referenceNumber = createReferenceNumber(input.prefix);
   const email = input.email.trim().toLowerCase();
+  const authenticatedUserId =
+    userData.user && !userData.user.is_anonymous ? userData.user.id : null;
 
   const { data, error } = await supabase
     .from('inquiries')
@@ -185,12 +187,22 @@ async function insertInquiry(input: {
       timeline: input.timeline?.trim() || null,
       project: input.project?.trim() || null,
       preferred_date: input.preferredDate?.trim() || null,
-      user_id: userData.user?.id ?? null,
+      ...(authenticatedUserId ? { user_id: authenticatedUserId } : {}),
     })
     .select('id')
     .single();
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (/row-level security/i.test(error.message)) {
+      throw new Error(
+        'We could not submit your request because authentication permissions are unavailable. Please try again.',
+      );
+    }
+    if (/foreign key|violates.*constraint/i.test(error.message)) {
+      throw new Error('We could not submit your request. Please try again.');
+    }
+    throw new Error(error.message);
+  }
   return { id: data.id, referenceNumber };
 }
 

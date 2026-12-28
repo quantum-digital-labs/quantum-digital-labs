@@ -72,7 +72,7 @@ export async function registerRequest(
   const normalizedEmail = email.trim().toLowerCase();
   const name = normalizedEmail.split('@')[0] ?? '';
 
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email: normalizedEmail,
     password,
     options: {
@@ -81,10 +81,35 @@ export async function registerRequest(
   });
 
   if (error) {
-    if (/already registered|already exists|user already/i.test(error.message)) {
+    const message = error.message ?? '';
+    if (/already registered|already exists|user already/i.test(message)) {
       throw new Error('An account with this email already exists');
     }
-    throw new Error(error.message);
+    if (/Error sending confirmation email|email.*not sent|smtp/i.test(message)) {
+      throw new Error(
+        'We could not send the verification email. Please try again shortly or contact support if the issue continues.',
+      );
+    }
+    if (/email address.*invalid|unable to validate email/i.test(message)) {
+      throw new Error('Enter a valid email address.');
+    }
+    if (/rate limit|too many requests/i.test(message)) {
+      throw new Error('Too many requests. Please wait before trying again.');
+    }
+    throw new Error('Registration failed. Please try again.');
+  }
+
+  if (data.user && (data.user.identities?.length ?? 1) === 0) {
+    throw new Error('An account with this email already exists');
+  }
+
+  if (data.session) {
+    await supabase.auth.signOut();
+    return {
+      message: 'Registration successful. Please sign in.',
+      email: normalizedEmail,
+      requiresVerification: false,
+    };
   }
 
   return {
@@ -115,11 +140,14 @@ export async function verifyEmailByCodeRequest(
   });
 
   if (error || !data.session || !data.user) {
-    throw new Error(
-      /expired/i.test(error?.message ?? '')
-        ? 'Verification code has expired. Please request a new one.'
-        : 'Invalid verification code',
-    );
+    const message = error?.message ?? '';
+    if (/expired|otp_expired/i.test(message)) {
+      throw new Error('Verification code has expired. Please request a new one.');
+    }
+    if (/rate limit|too many requests/i.test(message)) {
+      throw new Error('Too many attempts. Please wait before trying again.');
+    }
+    throw new Error('Invalid or expired verification code. Please check the code or request a new one.');
   }
 
   // verifyOtp signs the user in as a side effect — keep that session so the
@@ -132,11 +160,21 @@ export async function resendVerificationRequest(
   email: string,
 ): Promise<MessageResponse> {
   const normalizedEmail = email.trim().toLowerCase();
-  // Ignore the error deliberately — same generic message either way avoids
-  // leaking whether an account exists for this email.
-  await supabase.auth.resend({ type: 'signup', email: normalizedEmail });
+  const { error } = await supabase.auth.resend({ type: 'signup', email: normalizedEmail });
+  if (error) {
+    const message = error.message ?? '';
+    if (/rate limit|too many requests/i.test(message)) {
+      throw new Error('Please wait before requesting another verification code.');
+    }
+    if (/Error sending confirmation email|email.*not sent|smtp/i.test(message)) {
+      throw new Error(
+        'We could not send the verification email. Please try again shortly or contact support if the issue continues.',
+      );
+    }
+    throw new Error('Unable to resend the verification code. Please try again.');
+  }
   return {
-    message: 'If an account exists for this email, a verification code has been sent.',
+    message: 'A verification code has been sent if an account is awaiting verification.',
     email: normalizedEmail,
   };
 }
