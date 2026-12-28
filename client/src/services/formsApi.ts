@@ -184,6 +184,7 @@ async function insertInquiry(input: {
       timeline: input.timeline?.trim() || null,
       project: input.project?.trim() || null,
       preferred_date: input.preferredDate?.trim() || null,
+      user_id: null,
     })
     .select('id')
     .single();

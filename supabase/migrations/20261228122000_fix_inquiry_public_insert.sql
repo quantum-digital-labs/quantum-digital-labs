@@ -10,12 +10,6 @@ CREATE POLICY inquiries_insert_public
 ON public.inquiries
 FOR INSERT
 TO anon, authenticated
-WITH CHECK (
-  user_id IS NULL
-  OR (
-    auth.uid() IS NOT NULL
-    AND user_id = auth.uid()
-  )
-);
+WITH CHECK (user_id IS NULL);
 
 GRANT INSERT ON TABLE public.inquiries TO anon, authenticated;
