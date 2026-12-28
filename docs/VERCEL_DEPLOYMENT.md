@@ -111,6 +111,11 @@ Vite only reads `VITE_*` at build time. After changing this, redeploy the fronte
 | `JWT_SECRET` | Strong secret, 32+ characters |
 | `JWT_EXPIRES_IN` | e.g. `7d` |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` | Optional; needed for mail |
+| `SUPABASE_URL` | Supabase project URL for server-side inquiry storage |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only key for the inquiry API; never expose it in `VITE_*` variables |
+| `RESEND_API_KEY` | Optional Resend API key; used by `/api/inquiry` when configured |
+| `RESEND_FROM` | Optional verified Resend sender, for example `Quantum Digital Labs <noreply@quantumdigitallabs.com>` |
+| `NOTIFY_EMAIL` | Inquiry notification recipient, for example `quantumdigitallabsp@gmail.com` |
 
 After changing API env vars, redeploy the API project.
 

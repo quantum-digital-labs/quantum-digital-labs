@@ -167,65 +167,48 @@ async function insertInquiry(input: {
 }): Promise<SubmitResult> {
   const referenceNumber = createReferenceNumber(input.prefix);
   const email = input.email.trim().toLowerCase();
-
-  const { data, error } = await supabase.rpc('submit_public_inquiry', {
-    p_reference_number: referenceNumber,
-    p_type: input.type,
-    p_name: input.name.trim(),
-    p_email: email,
-    p_phone: input.phone.trim(),
-    p_company: input.company?.trim() || null,
-    p_service: input.service?.trim() || null,
-    p_message: input.message?.trim() || null,
-    p_budget: input.budget?.trim() || null,
-    p_requirements: input.requirements?.trim() || null,
-    p_timeline: input.timeline?.trim() || null,
-    p_project: input.project?.trim() || null,
-    p_preferred_date: input.preferredDate?.trim() || null,
+  const response = await fetch('/api/inquiry', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      type: input.type,
+      prefix: input.prefix,
+      name: input.name.trim(),
+      email,
+      phone: input.phone.trim(),
+      company: input.company?.trim() || null,
+      service: input.service?.trim() || null,
+      message: input.message?.trim() || null,
+      budget: input.budget?.trim() || null,
+      requirements: input.requirements?.trim() || null,
+      timeline: input.timeline?.trim() || null,
+      project: input.project?.trim() || null,
+      preferredDate: input.preferredDate?.trim() || null,
+    }),
   });
 
-  if (error) {
-    if (/row-level security/i.test(error.message)) {
-      throw new Error(
-        'We could not submit your request because authentication permissions are unavailable. Please try again.',
-      );
-    }
-    if (/foreign key|violates.*constraint/i.test(error.message)) {
-      throw new Error('We could not submit your request. Please try again.');
-    }
-    throw new Error(error.message);
+  const result = (await response.json()) as {
+    ok?: boolean;
+    id?: string;
+    referenceNumber?: string;
+    notificationError?: string;
+    error?: string;
+  };
+
+  if (!response.ok || !result.ok) {
+    throw new Error(result.error || 'We could not submit your enquiry. Please try again.');
   }
-
-  const { error: notificationError } = await supabase.functions.invoke(
-    'send-notification',
-    {
-      body: {
-        source: 'form',
-        type: input.type,
-        referenceNumber,
-        name: input.name.trim(),
-        email,
-        phone: input.phone.trim(),
-        company: input.company?.trim() || null,
-        service: input.service?.trim() || null,
-        message: input.message?.trim() || null,
-        budget: input.budget?.trim() || null,
-        requirements: input.requirements?.trim() || null,
-        timeline: input.timeline?.trim() || null,
-        project: input.project?.trim() || null,
-        preferredDate: input.preferredDate?.trim() || null,
-      },
-    },
-  );
-
-  if (notificationError) {
+  if (result.notificationError) {
     console.error(
-      `[send-notification] Inquiry ${referenceNumber} was saved but email notification failed`,
-      notificationError,
+      `[inquiry] Inquiry ${result.referenceNumber} was saved but email notification failed`,
+      result.notificationError,
     );
   }
 
-  return { id: data.id, referenceNumber };
+  return {
+    id: result.id || result.referenceNumber || referenceNumber,
+    referenceNumber: result.referenceNumber || referenceNumber,
+  };
 }
 
 export async function submitContact(values: ContactFormValues): Promise<SubmitResult> {
