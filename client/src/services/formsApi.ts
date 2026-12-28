@@ -165,11 +165,8 @@ async function insertInquiry(input: {
   project?: string;
   preferredDate?: string;
 }): Promise<SubmitResult> {
-  const { data: userData } = await supabase.auth.getUser();
   const referenceNumber = createReferenceNumber(input.prefix);
   const email = input.email.trim().toLowerCase();
-  const authenticatedUserId =
-    userData.user && !userData.user.is_anonymous ? userData.user.id : null;
 
   const { data, error } = await supabase
     .from('inquiries')
@@ -187,7 +184,6 @@ async function insertInquiry(input: {
       timeline: input.timeline?.trim() || null,
       project: input.project?.trim() || null,
       preferred_date: input.preferredDate?.trim() || null,
-      ...(authenticatedUserId ? { user_id: authenticatedUserId } : {}),
     })
     .select('id')
     .single();
