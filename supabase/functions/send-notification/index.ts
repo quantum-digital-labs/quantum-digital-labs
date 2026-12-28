@@ -256,11 +256,6 @@ Deno.serve(async (req: Request) => {
     payload !== null &&
     (payload as { source?: unknown }).source === "form"
   ) {
-    const authorization = req.headers.get("Authorization");
-    if (!authorization?.startsWith("Bearer ")) {
-      return new Response("Unauthorized", { status: 401 });
-    }
-
     const form = payload as {
       type: "contact" | "quote" | "demo";
       referenceNumber: string;
