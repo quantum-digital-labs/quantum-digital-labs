@@ -99,7 +99,7 @@ export async function submitJobApplication(
 
   // Email notifications are sent asynchronously by a DB webhook -> Edge
   // Function on INSERT (see supabase/functions/notify-application).
-  return { id: data.id, referenceNumber };
+  return { id: String(data), referenceNumber };
 }
 
 export async function submitInternshipApplication(
@@ -168,26 +168,21 @@ async function insertInquiry(input: {
   const referenceNumber = createReferenceNumber(input.prefix);
   const email = input.email.trim().toLowerCase();
 
-  const { data, error } = await supabase
-    .from('inquiries')
-    .insert({
-      reference_number: referenceNumber,
-      type: input.type,
-      name: input.name.trim(),
-      email,
-      phone: input.phone.trim(),
-      company: input.company?.trim() || null,
-      service: input.service?.trim() || null,
-      message: input.message?.trim() || null,
-      budget: input.budget?.trim() || null,
-      requirements: input.requirements?.trim() || null,
-      timeline: input.timeline?.trim() || null,
-      project: input.project?.trim() || null,
-      preferred_date: input.preferredDate?.trim() || null,
-      user_id: null,
-    })
-    .select('id')
-    .single();
+  const { data, error } = await supabase.rpc('submit_public_inquiry', {
+    p_reference_number: referenceNumber,
+    p_type: input.type,
+    p_name: input.name.trim(),
+    p_email: email,
+    p_phone: input.phone.trim(),
+    p_company: input.company?.trim() || null,
+    p_service: input.service?.trim() || null,
+    p_message: input.message?.trim() || null,
+    p_budget: input.budget?.trim() || null,
+    p_requirements: input.requirements?.trim() || null,
+    p_timeline: input.timeline?.trim() || null,
+    p_project: input.project?.trim() || null,
+    p_preferred_date: input.preferredDate?.trim() || null,
+  });
 
   if (error) {
     if (/row-level security/i.test(error.message)) {
