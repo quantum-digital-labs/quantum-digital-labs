@@ -21,6 +21,8 @@ const MAIL_FROM = Deno.env.get("MAIL_FROM") || SMTP_USER;
 const NOTIFY_EMAIL =
   Deno.env.get("NOTIFY_EMAIL") || "quantumdigitallabsp@gmail.com";
 const WEBHOOK_SECRET = Deno.env.get("WEBHOOK_SECRET") ?? "";
+const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
+const RESEND_API_URL = "https://api.resend.com/emails";
 
 const isSmtpConfigured = Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS);
 
@@ -46,22 +48,59 @@ async function safeSend(
   label: string,
   input: MailInput,
 ): Promise<{ sent: boolean; error?: string }> {
-  const t = getTransporter();
-  if (!t) {
-    console.warn(`[send-notification] SMTP not configured — skipped ${label} to ${input.to}`);
-    return { sent: false, error: "SMTP not configured" };
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      if (RESEND_API_KEY) {
+        const response = await fetch(RESEND_API_URL, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${RESEND_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: MAIL_FROM || "Quantum Digital Labs <onboarding@resend.dev>",
+            to: [input.to],
+            subject: input.subject,
+            text: input.text,
+            html: input.html,
+          }),
+        });
+        const responseText = await response.text();
+        if (!response.ok) {
+          throw new Error(`Resend ${response.status}: ${responseText}`);
+        }
+        console.log(`[send-notification] Sent ${label} to ${input.to} via Resend`);
+        return { sent: true };
+      }
+
+      const t = getTransporter();
+      if (!t) {
+        if (attempt === 1) continue;
+        console.warn(`[send-notification] SMTP not configured — skipped ${label} to ${input.to}`);
+        return { sent: false, error: "SMTP not configured" };
+      }
+      await t.sendMail({
+        from: MAIL_FROM,
+        to: input.to,
+        subject: input.subject,
+        text: input.text,
+        html: input.html,
+      });
+      console.log(`[send-notification] Sent ${label} to ${input.to} via SMTP`);
+      return { sent: true };
+    } catch (error) {
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        continue;
+      }
+      console.error(`[send-notification] Failed to send ${label}:`, error);
+      return {
+        sent: false,
+        error: error instanceof Error ? error.message : "Unknown email provider error",
+      };
+    }
   }
-  try {
-    await t.sendMail({ from: MAIL_FROM, to: input.to, subject: input.subject, text: input.text, html: input.html });
-    console.log(`[send-notification] Sent ${label} to ${input.to}`);
-    return { sent: true };
-  } catch (error) {
-    console.error(`[send-notification] Failed to send ${label}:`, error);
-    return {
-      sent: false,
-      error: error instanceof Error ? error.message : "Unknown SMTP error",
-    };
-  }
+  return { sent: false, error: "Email delivery failed" };
 }
 
 // ---- Templates (ported 1:1 from server/src/utils/emailTemplates.ts) ----
