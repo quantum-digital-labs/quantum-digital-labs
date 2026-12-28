@@ -22,6 +22,7 @@ import { useAlertPopup, useValidationPopup } from '../hooks/useValidationPopup';
 import { submitQuote } from '../services';
 import type { FormStatus } from '../utils';
 import { quoteFormSchema, type QuoteFormValues } from '../validations';
+import { trackGenerateLead } from '../utils/analytics';
 
 export function QuotePage() {
   const [searchParams] = useSearchParams();
@@ -90,6 +91,7 @@ export function QuotePage() {
     try {
       const result = await submitQuote(values);
       setReference(result.referenceNumber);
+      trackGenerateLead('quote', result.referenceNumber);
       setStatus('success');
       reset({
         name: '',

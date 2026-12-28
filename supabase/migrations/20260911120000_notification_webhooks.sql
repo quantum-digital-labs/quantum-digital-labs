@@ -28,8 +28,7 @@ begin
   limit 1;
 
   if shared_secret is null then
-    -- Vault secret not configured yet; skip the notification instead of
-    -- failing the write that triggered this.
+    raise warning 'Inquiry notification skipped: webhook_secret is not configured';
     return new;
   end if;
 

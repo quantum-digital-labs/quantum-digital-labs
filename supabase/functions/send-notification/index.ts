@@ -18,7 +18,8 @@ const SMTP_PORT = Number(Deno.env.get("SMTP_PORT") ?? "587");
 const SMTP_USER = Deno.env.get("SMTP_USER") ?? "";
 const SMTP_PASS = Deno.env.get("SMTP_PASS") ?? "";
 const MAIL_FROM = Deno.env.get("MAIL_FROM") || SMTP_USER;
-const NOTIFY_EMAIL = Deno.env.get("NOTIFY_EMAIL") || "";
+const NOTIFY_EMAIL =
+  Deno.env.get("NOTIFY_EMAIL") || "quantumdigitallabsp@gmail.com";
 const WEBHOOK_SECRET = Deno.env.get("WEBHOOK_SECRET") ?? "";
 
 const isSmtpConfigured = Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS);
@@ -26,6 +27,7 @@ const isSmtpConfigured = Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS);
 type MailInput = { to: string; subject: string; text: string; html: string };
 
 let transporter: ReturnType<typeof nodemailer.createTransport> | null = null;
+const processedInquiryIds = new Set<string>();
 
 function getTransporter() {
   if (!isSmtpConfigured) return null;
@@ -40,18 +42,25 @@ function getTransporter() {
   return transporter;
 }
 
-async function safeSend(label: string, input: MailInput): Promise<boolean> {
+async function safeSend(
+  label: string,
+  input: MailInput,
+): Promise<{ sent: boolean; error?: string }> {
   const t = getTransporter();
   if (!t) {
     console.warn(`[send-notification] SMTP not configured — skipped ${label} to ${input.to}`);
-    return false;
+    return { sent: false, error: "SMTP not configured" };
   }
   try {
     await t.sendMail({ from: MAIL_FROM, to: input.to, subject: input.subject, text: input.text, html: input.html });
-    return true;
+    console.log(`[send-notification] Sent ${label} to ${input.to}`);
+    return { sent: true };
   } catch (error) {
     console.error(`[send-notification] Failed to send ${label}:`, error);
-    return false;
+    return {
+      sent: false,
+      error: error instanceof Error ? error.message : "Unknown SMTP error",
+    };
   }
 }
 
@@ -306,7 +315,13 @@ Deno.serve(async (req: Request) => {
         }),
       );
     } else if (table === "inquiries" && type === "INSERT" && record) {
-      await safeSend(
+      const inquiryId = String(record.id ?? record.reference_number);
+      if (processedInquiryIds.has(inquiryId)) {
+        return Response.json({ ok: true, duplicate: true });
+      }
+      processedInquiryIds.add(inquiryId);
+
+      const visitorResult = await safeSend(
         "inquiry received email",
         inquiryReceivedEmail({
           email: String(record.email),
@@ -315,8 +330,9 @@ Deno.serve(async (req: Request) => {
           referenceNumber: String(record.reference_number),
         }),
       );
+      let adminResult = { sent: true, error: undefined as string | undefined };
       if (NOTIFY_EMAIL) {
-        await safeSend(
+        adminResult = await safeSend(
           "admin inquiry notification",
           inquiryAdminEmail({
             name: String(record.name),
@@ -331,6 +347,13 @@ Deno.serve(async (req: Request) => {
           }),
         );
       }
+      return Response.json({
+        ok: visitorResult.sent && adminResult.sent,
+        visitorEmailSent: visitorResult.sent,
+        adminEmailSent: adminResult.sent,
+        errors: [visitorResult.error, adminResult.error].filter(Boolean),
+        referenceNumber: String(record.reference_number),
+      }, visitorResult.sent && adminResult.sent ? { status: 200 } : { status: 502 });
     }
 
     return Response.json({ ok: true });

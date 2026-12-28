@@ -22,6 +22,7 @@ import { useAlertPopup, useValidationPopup } from '../hooks/useValidationPopup';
 import { submitContact } from '../services';
 import type { FormStatus } from '../utils';
 import { contactFormSchema, type ContactFormValues } from '../validations';
+import { trackGenerateLead } from '../utils/analytics';
 
 const serviceOptions = SERVICE_CATEGORIES.flatMap((category) =>
   category.services.map((service) => ({
@@ -61,6 +62,7 @@ export function ContactPage() {
     try {
       const result = await submitContact(values);
       setReference(result.referenceNumber);
+      trackGenerateLead('contact', result.referenceNumber);
       setStatus('success');
       reset();
       alert.show({
