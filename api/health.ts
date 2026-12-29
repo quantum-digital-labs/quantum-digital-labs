@@ -24,6 +24,7 @@ export default function handler(request: Request): Response {
     JSON.stringify({
       ok: ready,
       service: "quantum-inquiry-api",
+      handlerVersion: "2026-12-29-web-handler-v1",
       configured,
     }),
     {
