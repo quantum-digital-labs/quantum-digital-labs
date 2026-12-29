@@ -72,36 +72,45 @@ async function sendResendEmail(input: {
   const resendApiKey = process.env.RESEND_API_KEY;
   const notifyEmail =
     process.env.NOTIFY_EMAIL || "quantumdigitallabsp@gmail.com";
-  const resendFrom =
-    process.env.RESEND_FROM ||
-    "Quantum Digital Labs <onboarding@resend.dev>";
+  const configuredFrom = process.env.RESEND_FROM;
+  const senderOptions =
+    configuredFrom && !configuredFrom.includes("onboarding@resend.dev")
+      ? [
+          configuredFrom,
+          "Quantum Digital Labs <onboarding@resend.dev>",
+        ]
+      : ["Quantum Digital Labs <onboarding@resend.dev>"];
 
   if (!resendApiKey) {
     return { sent: false, error: "RESEND_API_KEY is not configured" };
   }
 
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${resendApiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: resendFrom,
-      to: [notifyEmail],
-      subject: input.subject,
-      text: input.text,
-      html: input.html,
-    }),
-  });
-  const responseText = await response.text();
-  if (!response.ok) {
-    return {
-      sent: false,
-      error: `Resend ${response.status}: ${responseText}`,
-    };
+  let lastError = "Unknown Resend error";
+  for (const from of senderOptions) {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendApiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [notifyEmail],
+        subject: input.subject,
+        text: input.text,
+        html: input.html,
+      }),
+    });
+    const responseText = await response.text();
+    if (response.ok) {
+      return { sent: true };
+    }
+    lastError = `Resend ${response.status}: ${responseText}`;
+    if (!/domain.*not verified|validation_error/i.test(responseText)) {
+      break;
+    }
   }
-  return { sent: true };
+  return { sent: false, error: lastError };
 }
 
 export default async function handler(
