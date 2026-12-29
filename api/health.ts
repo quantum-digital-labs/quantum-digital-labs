@@ -2,13 +2,21 @@ declare const process: {
   env: Record<string, string | undefined>;
 };
 
-export default function handler(request: Request): Response {
-  if (request.method !== "GET") {
-    return new Response(
-      JSON.stringify({ ok: false, error: "Method not allowed" }),
-      { status: 405, headers: { "Content-Type": "application/json" } },
-    );
+export default function handler(
+  req: { method?: string },
+  res: {
+    statusCode?: number;
+    setHeader: (name: string, value: string) => void;
+    end: (body?: string) => void;
+  },
+) {
+  if (req.method && req.method !== "GET") {
+    res.statusCode = 405;
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ ok: false, error: "Method not allowed" }));
+    return;
   }
+
   const configured = {
     supabaseUrl: Boolean(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL),
     supabaseServiceRole: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
@@ -20,19 +28,16 @@ export default function handler(request: Request): Response {
     configured.supabaseServiceRole &&
     configured.resendApiKey &&
     configured.notifyEmail;
-  return new Response(
+
+  res.statusCode = 200;
+  res.setHeader("Content-Type", "application/json");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(
     JSON.stringify({
       ok: ready,
       service: "quantum-inquiry-api",
-      handlerVersion: "2026-12-29-web-handler-v1",
+      handlerVersion: "2026-12-29-node-handler-v2",
       configured,
     }),
-    {
-      status: 200,
-      headers: {
-        "Content-Type": "application/json",
-        "Cache-Control": "no-store",
-      },
-    },
   );
 }
