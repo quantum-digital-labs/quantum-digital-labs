@@ -1,3 +1,7 @@
+declare const process: {
+  env: Record<string, string | undefined>;
+};
+
 interface InquiryRequest {
   type?: "contact" | "quote" | "demo";
   prefix?: "QDLCT" | "QDLQT" | "QDLDM";
@@ -14,26 +18,6 @@ interface InquiryRequest {
   preferredDate?: string;
 }
 
-type InquiryResponse = {
-  ok: boolean;
-  referenceNumber?: string;
-  id?: string;
-  notificationSent?: boolean;
-  notificationError?: string;
-  error?: string;
-};
-
-function json(
-  res: { statusCode?: number; setHeader: (name: string, value: string) => void; end: (body?: string) => void },
-  status: number,
-  body: InquiryResponse,
-) {
-  res.statusCode = status;
-  res.setHeader("Content-Type", "application/json");
-  res.setHeader("Cache-Control", "no-store");
-  res.end(JSON.stringify(body));
-}
-
 function createReferenceNumber(prefix: string) {
   const stamp = Date.now().toString(36).toUpperCase();
   const random = Math.random().toString(36).slice(2, 8).toUpperCase();
@@ -46,6 +30,21 @@ function escapeHtml(value: string) {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+function corsHeaders(request: Request) {
+  const origin = request.headers.get("Origin") ?? "";
+  const allowed = new Set([
+    "https://quantumdigitallabs.com",
+    "https://www.quantumdigitallabs.com",
+  ]);
+  return {
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+    "Access-Control-Allow-Origin": allowed.has(origin) ? origin : "",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  };
 }
 
 async function sendResendEmail(input: {
@@ -78,7 +77,6 @@ async function sendResendEmail(input: {
       html: input.html,
     }),
   });
-
   const responseText = await response.text();
   if (!response.ok) {
     return {
@@ -89,80 +87,79 @@ async function sendResendEmail(input: {
   return { sent: true };
 }
 
-export default async function handler(req: {
-  method?: string;
-  headers: Record<string, string | string[] | undefined>;
-  body?: InquiryRequest;
-}, res: {
-  statusCode?: number;
-  setHeader: (name: string, value: string) => void;
-  end: (body?: string) => void;
-}) {
-  const origin =
-    typeof req.headers.origin === "string"
-      ? req.headers.origin
-      : Array.isArray(req.headers.origin)
-        ? req.headers.origin[0]
-        : "";
-  const allowedOrigins = new Set([
-    "https://quantumdigitallabs.com",
-    "https://www.quantumdigitallabs.com",
-  ]);
-  if (origin && allowedOrigins.has(origin)) {
-    res.setHeader("Access-Control-Allow-Origin", origin);
-  }
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+export default async function handler(request: Request): Promise<Response> {
+  const headers = corsHeaders(request);
 
-  if (req.method === "OPTIONS") {
-    res.statusCode = 204;
-    res.end();
-    return;
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers });
   }
-  if (req.method !== "POST") {
-    json(res, 405, { ok: false, error: "Method not allowed" });
-    return;
+  if (request.method !== "POST") {
+    return new Response(
+      JSON.stringify({ ok: false, error: "Method not allowed" }),
+      { status: 405, headers },
+    );
   }
 
-  const input = req.body ?? {};
+  let input: InquiryRequest;
+  try {
+    input = await request.json();
+  } catch {
+    return new Response(
+      JSON.stringify({ ok: false, error: "Invalid JSON body" }),
+      { status: 400, headers },
+    );
+  }
+
   const type = input.type;
   const name = input.name?.trim() ?? "";
   const email = input.email?.trim().toLowerCase() ?? "";
   const phone = input.phone?.trim() ?? "";
 
   if (!type || !["contact", "quote", "demo"].includes(type)) {
-    json(res, 400, { ok: false, error: "Invalid inquiry type" });
-    return;
+    return new Response(
+      JSON.stringify({ ok: false, error: "Invalid inquiry type" }),
+      { status: 400, headers },
+    );
   }
   if (name.length < 2) {
-    json(res, 400, { ok: false, error: "Please enter a valid name" });
-    return;
+    return new Response(
+      JSON.stringify({ ok: false, error: "Please enter a valid name" }),
+      { status: 400, headers },
+    );
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    json(res, 400, { ok: false, error: "Please enter a valid email address" });
-    return;
+    return new Response(
+      JSON.stringify({ ok: false, error: "Please enter a valid email address" }),
+      { status: 400, headers },
+    );
   }
   if (phone.length < 7) {
-    json(res, 400, { ok: false, error: "Please enter a valid phone number" });
-    return;
+    return new Response(
+      JSON.stringify({ ok: false, error: "Please enter a valid phone number" }),
+      { status: 400, headers },
+    );
   }
   if (type === "quote" && (input.requirements?.trim().length ?? 0) < 20) {
-    json(res, 400, {
-      ok: false,
-      error: "Requirements must be at least 20 characters",
-    });
-    return;
+    return new Response(
+      JSON.stringify({
+        ok: false,
+        error: "Requirements must be at least 20 characters",
+      }),
+      { status: 400, headers },
+    );
   }
 
   const supabaseUrl =
     process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceRoleKey) {
-    json(res, 500, {
-      ok: false,
-      error: "Server inquiry configuration is missing",
-    });
-    return;
+    return new Response(
+      JSON.stringify({
+        ok: false,
+        error: "Server inquiry configuration is missing",
+      }),
+      { status: 500, headers },
+    );
   }
 
   const prefix =
@@ -170,43 +167,42 @@ export default async function handler(req: {
     (type === "quote" ? "QDLQT" : type === "demo" ? "QDLDM" : "QDLCT");
   const referenceNumber = createReferenceNumber(prefix);
 
-  const insertResponse = await fetch(
-    `${supabaseUrl}/rest/v1/inquiries`,
-    {
-      method: "POST",
-      headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-        "Content-Type": "application/json",
-        Prefer: "return=representation",
-      },
-      body: JSON.stringify({
-        reference_number: referenceNumber,
-        type,
-        name,
-        email,
-        phone,
-        company: input.company?.trim() || null,
-        service: input.service?.trim() || null,
-        message: input.message?.trim() || null,
-        budget: input.budget?.trim() || null,
-        requirements: input.requirements?.trim() || null,
-        timeline: input.timeline?.trim() || null,
-        project: input.project?.trim() || null,
-        preferred_date: input.preferredDate?.trim() || null,
-        user_id: null,
-      }),
+  const insertResponse = await fetch(`${supabaseUrl}/rest/v1/inquiries`, {
+    method: "POST",
+    headers: {
+      apikey: serviceRoleKey,
+      Authorization: `Bearer ${serviceRoleKey}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
     },
-  );
+    body: JSON.stringify({
+      reference_number: referenceNumber,
+      type,
+      name,
+      email,
+      phone,
+      company: input.company?.trim() || null,
+      service: input.service?.trim() || null,
+      message: input.message?.trim() || null,
+      budget: input.budget?.trim() || null,
+      requirements: input.requirements?.trim() || null,
+      timeline: input.timeline?.trim() || null,
+      project: input.project?.trim() || null,
+      preferred_date: input.preferredDate?.trim() || null,
+      user_id: null,
+    }),
+  });
 
   if (!insertResponse.ok) {
     const details = await insertResponse.text();
     console.error("[inquiry] Supabase insert failed", details);
-    json(res, 502, {
-      ok: false,
-      error: "We could not save your enquiry. Please try again.",
-    });
-    return;
+    return new Response(
+      JSON.stringify({
+        ok: false,
+        error: "We could not save your enquiry. Please try again.",
+      }),
+      { status: 502, headers },
+    );
   }
 
   const inserted = (await insertResponse.json()) as Array<{ id: string }>;
@@ -269,11 +265,14 @@ export default async function handler(req: {
     );
   }
 
-  json(res, 200, {
-    ok: true,
-    id,
-    referenceNumber,
-    notificationSent,
-    notificationError,
-  });
+  return new Response(
+    JSON.stringify({
+      ok: true,
+      id,
+      referenceNumber,
+      notificationSent,
+      notificationError,
+    }),
+    { status: 200, headers },
+  );
 }
