@@ -31,9 +31,19 @@ type NodeResponse = {
   statusCode?: number;
   setHeader: (name: string, value: string) => void;
   end: (body?: string) => void;
+  status?: (status: number) => NodeResponse;
+  json?: (body: InquiryResponse) => NodeResponse;
 };
 
 function json(res: NodeResponse, status: number, body: InquiryResponse) {
+  if (typeof res.status === "function" && typeof res.json === "function") {
+    const statusResponse = res.status(status);
+    if (typeof statusResponse.json === "function") {
+      statusResponse.json(body);
+    }
+    return;
+    return;
+  }
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
   res.setHeader("Cache-Control", "no-store");
