@@ -102,11 +102,13 @@ export default async function handler(
   },
   res: NodeResponse,
 ) {
+  try {
+  const headersInput = req.headers ?? {};
   const origin =
-    typeof req.headers.origin === "string"
-      ? req.headers.origin
-      : Array.isArray(req.headers.origin)
-        ? req.headers.origin[0]
+    typeof headersInput.origin === "string"
+      ? headersInput.origin
+      : Array.isArray(headersInput.origin)
+        ? headersInput.origin[0]
         : "";
   const allowedOrigins = new Set([
     "https://quantumdigitallabs.com",
@@ -278,4 +280,10 @@ export default async function handler(
     notificationSent,
     notificationError,
   });
+  } catch (error) {
+    json(res, 500, {
+      ok: false,
+      error: error instanceof Error ? error.message : "Inquiry API failed",
+    });
+  }
 }

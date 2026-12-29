@@ -10,12 +10,13 @@ export default function handler(
     end: (body?: string) => void;
   },
 ) {
-  if (req.method && req.method !== "GET") {
-    res.statusCode = 405;
-    res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify({ ok: false, error: "Method not allowed" }));
-    return;
-  }
+  try {
+    if (req.method && req.method !== "GET") {
+      res.statusCode = 405;
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ ok: false, error: "Method not allowed" }));
+      return;
+    }
 
   const configured = {
     supabaseUrl: Boolean(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL),
@@ -40,4 +41,12 @@ export default function handler(
       configured,
     }),
   );
+  } catch (error) {
+    res.statusCode = 500;
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({
+      ok: false,
+      error: error instanceof Error ? error.message : "Health handler failed",
+    }));
+  }
 }
